@@ -33,7 +33,7 @@ using namespace forte::literals;
 
 namespace forte {
   namespace {
-    constexpr std::string_view TypeHash =""sv;
+    constexpr std::string_view TypeHash ="v2:SHA3-512:3euQ7-_FctHMLKM6zShlTXPwoiH9qVuFOSLT0XD5-AaaCqgliUpQYrwSJowKQGtdVn7mSqoCqNzc7040S84bMQ=="sv;
 
     const auto cEventInputNames = std::array{"INIT"_STRID};
     const auto cEventInputTypeIds = std::array{"EInit"_STRID};
@@ -54,7 +54,7 @@ namespace forte {
     };
   }
 
-  DEFINE_FIRMWARE_FB(FORTE_Esp32EthernetKitIO, "Esp32EthernetKitIO"_STRID, TypeHash)
+  DEFINE_FIRMWARE_FB(FORTE_Esp32EthernetKitIO, "eclipse4diac::io::zephyr::Esp32EthernetKitIO"_STRID, TypeHash)
 
 #pragma region base class spec
   FORTE_Esp32EthernetKitIO::FORTE_Esp32EthernetKitIO(const StringId paInstanceNameId, CFBContainer &paContainer) :

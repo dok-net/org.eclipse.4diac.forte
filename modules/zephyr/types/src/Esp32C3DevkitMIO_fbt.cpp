@@ -33,7 +33,7 @@ using namespace forte::literals;
 
 namespace forte {
   namespace {
-    constexpr std::string_view TypeHash =""sv;
+    constexpr std::string_view TypeHash ="v2:SHA3-512:O3WY4fXESXD6duwKQprY3Ch7zP5FQAhTGKKuPKdX3Ud9WIj1k2-JmFIJ6gfXfR5_odC_dIQdt4TEIgXAi-QU2w=="sv;
 
     const auto cEventInputNames = std::array{"INIT"_STRID};
     const auto cEventInputTypeIds = std::array{"EInit"_STRID};
@@ -54,7 +54,7 @@ namespace forte {
     };
   }
 
-  DEFINE_FIRMWARE_FB(FORTE_Esp32C3DevkitMIO, "Esp32C3DevkitMIO"_STRID, TypeHash)
+  DEFINE_FIRMWARE_FB(FORTE_Esp32C3DevkitMIO, "eclipse4diac::io::zephyr::Esp32C3DevkitMIO"_STRID, TypeHash)
 
 #pragma region base class spec
   FORTE_Esp32C3DevkitMIO::FORTE_Esp32C3DevkitMIO(const StringId paInstanceNameId, CFBContainer &paContainer) :

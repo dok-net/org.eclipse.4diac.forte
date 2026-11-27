@@ -61,7 +61,7 @@ namespace forte {
     };
   }
 
-  DEFINE_FIRMWARE_FB(FORTE_ZephyrIO, "ZephyrIO"_STRID, TypeHash)
+  DEFINE_FIRMWARE_FB(FORTE_ZephyrIO, "eclipse4diac::io::zephyr::ZephyrIO"_STRID, TypeHash)
 
 #pragma region base class spec
   FORTE_ZephyrIO::FORTE_ZephyrIO(const StringId paInstanceNameId, CFBContainer &paContainer) :
