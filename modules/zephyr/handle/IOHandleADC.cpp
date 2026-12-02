@@ -12,6 +12,7 @@
 
 #include "IOHandleADC.h"
 #include "forte/datatypes/forte_dword.h"
+#include "forte/io/processinterfacefb.h"
 
 using namespace forte;
 
@@ -81,7 +82,12 @@ void IOHandleADC::get(CIEC_ANY &paState) {
   static_cast<CIEC_DWORD &>(paState) = CIEC_DWORD(mValue);
 #ifndef CONFIG_ADC_ASYNC
   if (prevState == IDLE && hasObserver()) {
-    mController->fireIndicationEvent(getObserver());
+    auto *observerFB = static_cast<forte::io::CProcessInterfaceFB *>(getObserver());
+    if (observerFB != nullptr &&
+        observerFB->getState() == CFunctionBlock::E_FBStates::Running &&
+        observerFB->getEventChainExecutor() != nullptr) {
+      mController->fireIndicationEvent(getObserver());
+    }
   }
   mState = IDLE;
 #endif // CONFIG_ADC_ASYNC
@@ -144,6 +150,13 @@ void IOHandleADC::work_callback(struct k_work *item) {
   adc_work_context_t *ctx = CONTAINER_OF(item, adc_work_context_t, work);
   // Use this to notify IOHandle of asynchronous value changes, i.e. IRQs
   ctx->self->mState = NEWDATA;
-  ctx->self->onChange();
+  if (ctx->self->hasObserver()) {
+    auto *observerFB = static_cast<forte::io::CProcessInterfaceFB *>(ctx->self->getObserver());
+    if (observerFB != nullptr &&
+        observerFB->getState() == CFunctionBlock::E_FBStates::Running &&
+        observerFB->getEventChainExecutor() != nullptr) {
+      ctx->self->onChange();
+    }
+  }
 }
 #endif // CONFIG_ADC_ASYNC

@@ -59,6 +59,9 @@ namespace forte {
 
     public:
       FORTE_Esp32EthernetKitIO(StringId paInstanceNameId, CFBContainer &paContainer);
+#pragma region destructor
+      ~FORTE_Esp32EthernetKitIO() override;
+#pragma endregion destructor
 
       CIEC_BOOL var_QI;
       CIEC_STRING var_LED0;

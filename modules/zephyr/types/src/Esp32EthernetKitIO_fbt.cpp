@@ -77,6 +77,10 @@ namespace forte {
       conn_QO(*this, 0, var_QO),
       conn_STATUS(*this, 1, var_STATUS) {
   };
+
+  FORTE_Esp32EthernetKitIO::~FORTE_Esp32EthernetKitIO() {
+    deInit(nullptr, false);
+  }
 #pragma endregion base class spec
 
   void FORTE_Esp32EthernetKitIO::setInitialValues() {

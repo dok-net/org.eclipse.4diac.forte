@@ -52,6 +52,9 @@ namespace forte {
 
     public:
       FORTE_Teensy41IO(StringId paInstanceNameId, CFBContainer &paContainer);
+#pragma region destructor
+      ~FORTE_Teensy41IO() override;
+#pragma endregion destructor
 
       CIEC_BOOL var_QI;
       CIEC_STRING var_LED0;

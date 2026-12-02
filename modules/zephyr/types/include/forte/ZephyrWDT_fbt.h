@@ -9,7 +9,7 @@
  ***
  *** FORTE Library Element
  ***
- *** This file was generated using the 4DIAC FORTE Export Filter 3.2.100.202609091534!
+ *** This file was generated using the 4DIAC FORTE Export Filter 3.3.0.202611260903!
  ***
  *** Name: ZephyrWDT
  *** Description: Zephyr RTOS Hardware Watchdog Timer
@@ -24,8 +24,11 @@
 #include "forte/datatypes/forte_string.h"
 #include "forte/datatypes/forte_time.h"
 #include "forte/forte_st_util.h"
+#include "forte/datatypes/forte_array_common.h"
+#include "forte/datatypes/forte_array.h"
+#include "forte/datatypes/forte_array_fixed.h"
+#include "forte/datatypes/forte_array_variable.h"
 #pragma region includes
-#include <zephyr/device.h>
 #include <zephyr/drivers/watchdog.h>
 #pragma endregion includes
 
@@ -34,10 +37,10 @@ namespace forte {
       DECLARE_FIRMWARE_FB(FORTE_ZephyrWDT)
 
     private:
-      static const TEventID scmEventINITOID = 0;
-      static const TEventID scmEventCNFID = 1;
       static const TEventID scmEventINITID = 0;
       static const TEventID scmEventREQID = 1;
+      static const TEventID scmEventINITOID = 0;
+      static const TEventID scmEventCNFID = 1;
 
       void executeEvent(TEventID paEIID, CEventChainExecutionThread *const paECET) override;
 
@@ -45,13 +48,13 @@ namespace forte {
       void writeOutputData(TEventID paEIID) override;
       void setInitialValues() override;
 
-#pragma region define WDT
+#pragma region watchdog state
       const struct device *mWdtDev{nullptr};
       int mChannelId{-1};
       bool mRunning{false};
 
       void disableWatchdog();
-#pragma endregion define WDT
+#pragma endregion watchdog state
 
     public:
       FORTE_ZephyrWDT(StringId paInstanceNameId, CFBContainer &paContainer);
@@ -83,8 +86,8 @@ namespace forte {
       CDataConnection *getDOConUnchecked(TPortId) override;
 
       void evt_INIT(const CIEC_BOOL &paQI, const CIEC_TIME &paTIMEOUT, const CIEC_BOOL &paPAUSE_IN_DEBUG, CAnyBitOutputParameter<CIEC_BOOL> paQO, COutputParameter<CIEC_STRING> paSTATUS) {
-        COutputGuard guard_QO(paQO);
-        COutputGuard guard_STATUS(paSTATUS);
+        COutputGuard guard_paQO(paQO);
+        COutputGuard guard_paSTATUS(paSTATUS);
         var_QI = paQI;
         var_TIMEOUT = paTIMEOUT;
         var_PAUSE_IN_DEBUG = paPAUSE_IN_DEBUG;
@@ -94,8 +97,8 @@ namespace forte {
       }
 
       void evt_REQ(const CIEC_BOOL &paQI, const CIEC_TIME &paTIMEOUT, const CIEC_BOOL &paPAUSE_IN_DEBUG, CAnyBitOutputParameter<CIEC_BOOL> paQO, COutputParameter<CIEC_STRING> paSTATUS) {
-        COutputGuard guard_QO(paQO);
-        COutputGuard guard_STATUS(paSTATUS);
+        COutputGuard guard_paQO(paQO);
+        COutputGuard guard_paSTATUS(paSTATUS);
         var_QI = paQI;
         var_TIMEOUT = paTIMEOUT;
         var_PAUSE_IN_DEBUG = paPAUSE_IN_DEBUG;
@@ -105,7 +108,7 @@ namespace forte {
       }
 
       void operator()(const CIEC_BOOL &paQI, const CIEC_TIME &paTIMEOUT, const CIEC_BOOL &paPAUSE_IN_DEBUG, CAnyBitOutputParameter<CIEC_BOOL> paQO, COutputParameter<CIEC_STRING> paSTATUS) {
-        evt_INIT(std::forward<const CIEC_BOOL &>(paQI), std::forward<const CIEC_TIME &>(paTIMEOUT), std::forward<const CIEC_BOOL &>(paPAUSE_IN_DEBUG), std::forward<CAnyBitOutputParameter<CIEC_BOOL>>(paQO), std::forward<COutputParameter<CIEC_STRING>>(paSTATUS));
+        evt_INIT(paQI, paTIMEOUT, paPAUSE_IN_DEBUG, paQO, paSTATUS);
       }
   };
 }

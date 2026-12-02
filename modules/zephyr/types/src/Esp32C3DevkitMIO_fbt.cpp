@@ -3,7 +3,7 @@
  ***
  *** This program and the accompanying materials are made
  *** available under the terms of the Eclipse Public License 2.0
- *** which is available at https://eclipse.org
+ *** which is available at http://www.eclipse.org/legal/epl-2.0.
  ***
  *** SPDX-License-Identifier: EPL-2.0
  ***
@@ -77,6 +77,10 @@ namespace forte {
       conn_QO(*this, 0, var_QO),
       conn_STATUS(*this, 1, var_STATUS) {
   };
+
+  FORTE_Esp32C3DevkitMIO::~FORTE_Esp32C3DevkitMIO() {
+    deInit(nullptr, false);
+  }
 #pragma endregion base class spec
 
   void FORTE_Esp32C3DevkitMIO::setInitialValues() {
@@ -232,22 +236,25 @@ namespace forte {
                        adc_channels[i].dev->name);
           continue;
         }
-        IOHandleADCDescriptor descr(id, &adc_channels[i]);
+        IOHandleADCDescriptor descr(id, IOMapper::In, &adc_channels[i]);
         initHandle(descr);
       }
     for (size_t i = 0; i < FORTE_Esp32C3DevkitMIO::numberOfPWMs; i++) {
-      const auto id = std::string(*static_cast<CIEC_STRING *>(getDI(FORTE_ZephyrIOBase::initialDIOffset +
-                                                                    FORTE_Esp32C3DevkitMIO::numberOfGPIOs +
-                                                                    FORTE_Esp32C3DevkitMIO::numberOfADCChannels + i)));
+      const auto id = std::string(*static_cast<CIEC_STRING *>(
+          getDI(FORTE_ZephyrIOBase::initialDIOffset + FORTE_Esp32C3DevkitMIO::numberOfGPIOs +
+                FORTE_Esp32C3DevkitMIO::numberOfADCChannels + i)));
+      if (!pwm_specs[i]) {
+        DEVLOG_ERROR("FORTE_Esp32C3DevkitMIO::onStartup: id %s, device spec is null\n", id.c_str());
+        continue;
+      }
       if (!pwm_is_ready_dt(pwm_specs[i])) {
-        DEVLOG_ERROR("FORTE_Esp32C3DevkitMIO::onStartup: id %s, PWM device %s not ready\n", id.c_str(),
+        DEVLOG_ERROR("FORTE_Esp32C3DevkitMIO::onStartup: id %s PWM device %s not ready\n", id.c_str(),
                      pwm_specs[i]->dev->name);
         continue;
       }
-      IOHandlePWMDescriptor descr(id, pwm_specs[i]);
+      IOHandlePWMDescriptor descr(id, IOMapper::Out, pwm_specs[i]);
       initHandle(descr);
     }
-
     FORTE_ZephyrIOBase::onStartup(paECET);
   }
 #pragma endregion define IOs

@@ -57,6 +57,9 @@ namespace forte {
 
     public:
       FORTE_ZephyrIO(StringId paInstanceNameId, CFBContainer &paContainer);
+#pragma region destructor
+      ~FORTE_ZephyrIO() override;
+#pragma endregion destructor
 
       CIEC_BOOL var_QI;
       CIEC_TIME var_UpdateInterval;

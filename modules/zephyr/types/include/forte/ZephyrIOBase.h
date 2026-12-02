@@ -26,11 +26,14 @@ namespace forte {
       static constexpr size_t initialDIOffset = 1;
 
       void onStartup(CEventChainExecutionThread *const paECET) override;
+      void onStop(CEventChainExecutionThread *const paECET) override final {
+        forte::io::IOConfigFBController::onStop(paECET);
+      }
 
     private:
       static constexpr size_t numberOfIOs = 0;
 
-      forte::io::IODeviceController *createDeviceController(CDeviceExecution &paDeviceExecution) override;
+      forte::io::IODeviceController *createDeviceController(CDeviceExecution &paDeviceExecution) override final;
 
     public:
       FORTE_ZephyrIOBase(CFBContainer &paContainer,

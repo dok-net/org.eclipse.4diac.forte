@@ -26,6 +26,7 @@ IODeviceController::IODeviceController(CDeviceExecution &paDeviceExecution) :
 
 IODeviceController::~IODeviceController() {
   DEVLOG_INFO("IODeviceController dtor\n");
+  end();
 }
 
 IODeviceController::IOHandle *IODeviceController::createIOHandle(HandleDescriptor &paHandleDescriptor) {

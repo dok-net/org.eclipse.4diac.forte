@@ -19,8 +19,8 @@
 
 #include <IOHandleDescriptor.h>
 
-class IODeviceController : public forte::io::IODeviceController,
-                           public forte::RegisterExternalEventHandler<IODeviceController> {
+class IODeviceController final : public forte::io::IODeviceController,
+                                 public forte::RegisterExternalEventHandler<IODeviceController> {
   public:
     using HandleDescriptor = forte::io::IODeviceController::HandleDescriptor;
     using IOMapper = forte::io::IOMapper;

@@ -9,7 +9,7 @@
  ***
  *** FORTE Library Element
  ***
- *** This file was generated using the 4DIAC FORTE Export Filter 3.2.100.202609091534!
+ *** This file was generated using the 4DIAC FORTE Export Filter 3.3.0.202611260903!
  ***
  *** Name: ZephyrWDT
  *** Description: Zephyr RTOS Hardware Watchdog Timer
@@ -31,7 +31,7 @@ using namespace forte::literals;
 
 namespace forte {
   namespace {
-    constexpr std::string_view TypeHash = "v2:SHA3-512:MxnI87iMvxKblJ08CSof7UmC5F-S5gzs5AIVaX_tcxAYcY_i-EwsvoyExDs2HuMlRsGuUXWkTapVaVDSkRXR8Q=="sv;
+    constexpr std::string_view TypeHash = "v2:SHA3-512:2xYxM9etjdH5EuR_skGWyxM6AWY8OE1nwhu5O0Gibsk2QHkkKsjcfFyM_jU-LwRd1eep97ecU8lip6mRWuYLaQ=="sv;
 
     const auto cEventInputNames = std::array{"INIT"_STRID, "REQ"_STRID};
     const auto cEventInputTypeIds = std::array{"EInit"_STRID, "Event"_STRID};
@@ -105,7 +105,7 @@ namespace forte {
 
 #pragma region define WDT
   void FORTE_ZephyrWDT::disableWatchdog() {
-    if (mRunning && mWdtDev != nullptr) {
+    if ((mRunning || mChannelId >= 0) && mWdtDev != nullptr) {
       int err = wdt_disable(mWdtDev);
       if (err < 0 && err != -EALREADY) {
         DEVLOG_WARNING("FORTE_ZephyrWDT: wdt_disable failed (%d)\n", err);
@@ -170,6 +170,7 @@ namespace forte {
         }
         if (err < 0) {
           DEVLOG_ERROR("FORTE_ZephyrWDT: wdt_setup failed (%d)\n", err);
+          disableWatchdog();
           var_QO = false_BOOL;
           var_STATUS = "Setup failed"_STRING;
           sendOutputEvent(scmEventINITOID, paECET);
