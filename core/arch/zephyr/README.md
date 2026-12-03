@@ -87,16 +87,6 @@ file(WRITE \"${FORTE_LD_FILE}\" \"\${LD_CONTENT}\")
 file(TOUCH \"${FORTE_LD_FILE}\")
 ")
 
-# Select board-specific FORTE hardware I/O module
-set(FORTE_BOARD_MODULE_ARGS "")
-if("${BOARD}" STREQUAL "esp32_ethernet_kit" OR "${BOARD}" STREQUAL "wt32_eth01")
-    list(APPEND FORTE_BOARD_MODULE_ARGS -DFORTE_MODULE_ESP32ETHERNETKIT=ON)
-elseif("${BOARD}" STREQUAL "esp32c3_devkitm")
-    list(APPEND FORTE_BOARD_MODULE_ARGS -DFORTE_MODULE_ESP32C3DEVKITM=ON)
-elseif("${BOARD}" STREQUAL "teensy41")
-    list(APPEND FORTE_BOARD_MODULE_ARGS -DFORTE_MODULE_TEENSY41=ON)
-endif()
-
 # 4. Build FORTE and collect all generated .a archives right after compilation
 ExternalProject_Add(forte_external
     DEPENDS zephyr_generated_headers
@@ -118,7 +108,9 @@ ExternalProject_Add(forte_external
         -DFORTE_MODULE_CONVERT=OFF
         -DFORTE_MODULE_IEC61131=ON
         -DFORTE_MODULE_ZEPHYR=ON
-        ${FORTE_BOARD_MODULE_ARGS}
+        -DFORTE_ZEPHYR_BASE=${ZEPHYR_BASE}
+        -DFORTE_ZEPHYR_EDT_PICKLE=${CMAKE_BINARY_DIR}/zephyr/edt.pickle
+        -DFORTE_ZEPHYR_BOARD=${BOARD}
         -DFORTE_IO=ON
     BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR>
           COMMAND ${CMAKE_COMMAND} -P "${FORTE_COLLECT_SCRIPT}"
@@ -219,26 +211,16 @@ CONFIG_PWM=y
 CONFIG_WATCHDOG=y
 ```
 
-## Implementing and extending a Modular IO Controller Configuration FB
+### Generated `ZephyrIO` Function Block Type (`.fbt`)
 
-Use the ZephyrIO function block template for modular IO included with the 4diac IDE TypeLibrary to start a controller configuration FB. The FBT is located in `.../TypeLibrary/io/zephyr/ZephyrIO.fbt` of 4diac projects. The exported FB for compiling and linking with FORTE is provided in `src/modules/zephyr/types/ZephyrIO_fbt.*` of the FORTE sources. We recommend that you perform a 4diac IDE Type Export once to familiarize yourself with the non-generated implementation portions in the provided `ZephyrIO_fbt.*` sources. In order to sucessfully do this, run the 4diac IDE Type Export Wizard, and leave the "Overwrite with warning" checkbox unselected, plus when asked whether to perform an overwrite or merge, always choose Merge.
+When `FORTE_MODULE_ZEPHYR=ON` is enabled, the build automatically inspects the target board's compiled Zephyr devicetree (`edt.pickle`) and generates a board-specific IEC 61499 Function Block Type definition alongside
+the C++ I/O descriptors:
 
-In detail, the header file for Zephyr modular IO controller configuration FBs has to be merged with the following non-automatic sections:
+```text
+<forte-build-dir>/modules/zephyr/generated/ZephyrIO_<BOARD>.fbt
+```
 
-- The includes
-- The base class specification
-- Removing the executeEvent() override
-- The section containing number of IOs, setConfig(), and onStartup()
+* **Standalone FORTE CMake build:** `<forte-build-dir>` is your CMake binary directory (`CMAKE_BINARY_DIR`).
+* **Embedded inside a Zephyr `west build` via CMake `ExternalProject`:** `<forte-build-dir>` is the `ExternalProject` `BINARY_DIR` configured by the Zephyr application (for example, `<west-build-dir>/<app-dir-name>/forte-build` with `--sysbuild`, or `<west-build-dir>/forte-build` without `--sysbuild`).
 
-
-The compilation unit file in turn to be merged with the following non-automatic sections:
-
-- The includes
-- The base class specification
-- Removing the executeEvent() override
-- The section containing setConfig(), and onStartup()
-
-Next, copy the `.FBT` and `_fbt.*` to match your own board, and seek and replace all uses of `ZephyrIO` in the files to match your new name. Verify that export and merge still gives the expected result.
-
-In order to add the actual IOs of your board configuration, you can look at the differences between ZephyrIO and Esp32EthernetKitIO. The latter has a sample set of GPIO input/output, ADC, and PWM, and it should all be sufficiently self explaining if you know your way around developing applications with the Zephyr OS.
-
+Import or copy this generated file into your 4diac IDE project's Type Library as `ZephyrIO.fbt` (package `eclipse4diac::io::zephyr`) to wire the board's discovered GPIO, ADC, and PWM channels in `IO_CONFIG_RES`.

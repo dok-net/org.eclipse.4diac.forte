@@ -41,6 +41,9 @@ IODeviceController::IOHandle *IODeviceController::createIOHandle(HandleDescripto
     case IOHandleDescriptor::Adc: {
       auto adcDesc = static_cast<IOHandleADCDescriptor &>(paHandleDescriptor);
       handle = new IOHandleADC(*this, adcDesc.getAdcSpec());
+      if (handle != nullptr) {
+        mHasPolledInputs = true;
+      }
       break;
     }
     case IOHandleDescriptor::Pwm: {
@@ -73,7 +76,7 @@ void IODeviceController::handleChangeEvent(IOHandle *paHandle) {
 void IODeviceController::runLoop() {
   DEVLOG_INFO("IODeviceController::runLoop\n");
   while (isAlive()) {
-    if (mConfig.updateInterval > 0) {
+    if (mHasPolledInputs && mConfig.updateInterval > 0) {
       const auto updateIntvl_ns = mConfig.updateInterval * 1000000ULL; // update interval ms to ns
       mUpdateSema.timedWait(updateIntvl_ns);
     } else {

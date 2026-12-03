@@ -51,6 +51,7 @@ class IODeviceController final : public forte::io::IODeviceController,
     void runLoop() override;
     void deInit() override {
       DEVLOG_INFO("IODeviceController::deInit\n");
+      mHasPolledInputs = false;
       mUpdateSema.inc();
     }
 
@@ -58,6 +59,7 @@ class IODeviceController final : public forte::io::IODeviceController,
 
     struct Config mConfig;
     forte::arch::CSemaphore mUpdateSema;
+    bool mHasPolledInputs{false};
 };
 
 #endif /* ifndef ZEPHYRIO_DEVICE_CONTROLLER_H */

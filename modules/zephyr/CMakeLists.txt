@@ -12,15 +12,49 @@
 #############################################################################
 
 option(FORTE_MODULE_ZEPHYR "Zephyr RTOS hardware I/O support" OFF)
-option(FORTE_MODULE_ESP32ETHERNETKIT "Espressif ESP32-Ethernet-Kit I/O support" OFF)
-option(FORTE_MODULE_ESP32C3DEVKITM "Espressif ESP32-C3-DevKitM-1 I/O support" OFF)
-option(FORTE_MODULE_TEENSY41 "PJRC Teensy 4.1 I/O support" OFF)
 
-if (NOT FORTE_MODULE_ZEPHYR AND NOT FORTE_MODULE_ESP32ETHERNETKIT AND NOT FORTE_MODULE_ESP32C3DEVKITM AND NOT FORTE_MODULE_TEENSY41)
+if (NOT FORTE_MODULE_ZEPHYR)
     return()
 endif ()
 
+set(FORTE_ZEPHYR_BASE "" CACHE PATH "Path to Zephyr base directory")
+set(FORTE_ZEPHYR_EDT_PICKLE "" CACHE FILEPATH "Path to Zephyr compiled edt.pickle")
+set(FORTE_ZEPHYR_BOARD "" CACHE STRING "Zephyr target board name")
+set(FORTE_ZEPHYR_FBT_OUTPUT_DIR "" CACHE PATH "Directory where generated ZephyrIO.fbt is written")
+
+if (NOT FORTE_ZEPHYR_EDT_PICKLE OR NOT EXISTS "${FORTE_ZEPHYR_EDT_PICKLE}")
+    message(FATAL_ERROR "FORTE_MODULE_ZEPHYR requires FORTE_ZEPHYR_EDT_PICKLE pointing to a valid edt.pickle")
+endif ()
+
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
+set(ZEPHYR_IO_GEN_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
+set(ZEPHYR_IO_GEN_INC "${ZEPHYR_IO_GEN_DIR}/forte_zephyr_io_gen.inc")
+
+if (FORTE_ZEPHYR_FBT_OUTPUT_DIR)
+    set(ZEPHYR_IO_GEN_FBT "${FORTE_ZEPHYR_FBT_OUTPUT_DIR}/ZephyrIO.fbt")
+else ()
+    set(ZEPHYR_IO_GEN_FBT "${ZEPHYR_IO_GEN_DIR}/ZephyrIO_${FORTE_ZEPHYR_BOARD}.fbt")
+endif ()
+
+set(ZEPHYR_IO_GEN_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/scripts/generate_zephyr_io.py")
+
+add_custom_command(
+        OUTPUT "${ZEPHYR_IO_GEN_INC}" "${ZEPHYR_IO_GEN_FBT}"
+        COMMAND "${Python3_EXECUTABLE}" "${ZEPHYR_IO_GEN_SCRIPT}"
+                --zephyr-base "${FORTE_ZEPHYR_BASE}"
+                --edt-pickle "${FORTE_ZEPHYR_EDT_PICKLE}"
+                --board-name "${FORTE_ZEPHYR_BOARD}"
+                --out-inc "${ZEPHYR_IO_GEN_INC}"
+                --out-fbt "${ZEPHYR_IO_GEN_FBT}"
+        DEPENDS "${FORTE_ZEPHYR_EDT_PICKLE}" "${ZEPHYR_IO_GEN_SCRIPT}"
+        COMMENT "Generating ZephyrIO C++ devicetree descriptors and .fbt for ${FORTE_ZEPHYR_BOARD}"
+)
+
+add_custom_target(forte_zephyr_io_gen DEPENDS "${ZEPHYR_IO_GEN_INC}" "${ZEPHYR_IO_GEN_FBT}")
+
 add_library(forte-zephyr STATIC)
+add_dependencies(forte-zephyr forte_zephyr_io_gen)
 set_property(GLOBAL APPEND PROPERTY FORTE_TARGETS forte-zephyr)
 target_link_libraries(forte-zephyr PUBLIC forte-core)
 target_link_libraries(forte PUBLIC forte-zephyr)
@@ -33,6 +67,7 @@ target_include_directories(forte-zephyr PUBLIC
 target_include_directories(forte-zephyr PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/handler
         ${CMAKE_CURRENT_SOURCE_DIR}/handle
+        ${ZEPHYR_IO_GEN_DIR}
 )
 
 target_sources(forte-zephyr PRIVATE
@@ -55,24 +90,3 @@ target_sources(forte-zephyr PRIVATE
         handle/IOHandleADC.cpp
         handle/IOHandlePWM.cpp
 )
-
-if (FORTE_MODULE_ESP32ETHERNETKIT)
-    target_sources(forte-zephyr PRIVATE
-            types/include/forte/Esp32EthernetKitIO_fbt.h
-            types/src/Esp32EthernetKitIO_fbt.cpp
-    )
-endif ()
-
-if (FORTE_MODULE_ESP32C3DEVKITM)
-    target_sources(forte-zephyr PRIVATE
-            types/include/forte/Esp32C3DevkitMIO_fbt.h
-            types/src/Esp32C3DevkitMIO_fbt.cpp
-    )
-endif ()
-
-if (FORTE_MODULE_TEENSY41)
-    target_sources(forte-zephyr PRIVATE
-            types/include/forte/Teensy41IO_fbt.h
-            types/src/Teensy41IO_fbt.cpp
-    )
-endif ()
