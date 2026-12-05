@@ -20,7 +20,8 @@ endif ()
 set(FORTE_ZEPHYR_BASE "" CACHE PATH "Path to Zephyr base directory")
 set(FORTE_ZEPHYR_EDT_PICKLE "" CACHE FILEPATH "Path to Zephyr compiled edt.pickle")
 set(FORTE_ZEPHYR_BOARD "" CACHE STRING "Zephyr target board name")
-set(FORTE_ZEPHYR_FBT_OUTPUT_DIR "" CACHE PATH "Directory where generated ZephyrIO.fbt is written")
+set(FORTE_ZEPHYR_FBT_OUTPUT_DIR "" CACHE PATH "Directory where generated ZephyrIO .fbt is written")
+set(FORTE_ZEPHYR_IO_FB_NAME "" CACHE STRING "Override IEC 61499 FB type name (defaults to ZephyrIO_<board>)")
 
 if (NOT FORTE_ZEPHYR_EDT_PICKLE OR NOT EXISTS "${FORTE_ZEPHYR_EDT_PICKLE}")
     message(FATAL_ERROR "FORTE_MODULE_ZEPHYR requires FORTE_ZEPHYR_EDT_PICKLE pointing to a valid edt.pickle")
@@ -28,13 +29,20 @@ endif ()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
+if (FORTE_ZEPHYR_IO_FB_NAME)
+    set(ZEPHYR_IO_FB_NAME "${FORTE_ZEPHYR_IO_FB_NAME}")
+else ()
+    string(REGEX REPLACE "[^A-Za-z0-9_]" "_" _ZEPHYR_BOARD_ID "${FORTE_ZEPHYR_BOARD}")
+    set(ZEPHYR_IO_FB_NAME "ZephyrIO_${_ZEPHYR_BOARD_ID}")
+endif ()
+
 set(ZEPHYR_IO_GEN_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
 set(ZEPHYR_IO_GEN_INC "${ZEPHYR_IO_GEN_DIR}/forte_zephyr_io_gen.inc")
 
 if (FORTE_ZEPHYR_FBT_OUTPUT_DIR)
-    set(ZEPHYR_IO_GEN_FBT "${FORTE_ZEPHYR_FBT_OUTPUT_DIR}/ZephyrIO.fbt")
+    set(ZEPHYR_IO_GEN_FBT "${FORTE_ZEPHYR_FBT_OUTPUT_DIR}/${ZEPHYR_IO_FB_NAME}.fbt")
 else ()
-    set(ZEPHYR_IO_GEN_FBT "${ZEPHYR_IO_GEN_DIR}/ZephyrIO_${FORTE_ZEPHYR_BOARD}.fbt")
+    set(ZEPHYR_IO_GEN_FBT "${ZEPHYR_IO_GEN_DIR}/${ZEPHYR_IO_FB_NAME}.fbt")
 endif ()
 
 set(ZEPHYR_IO_GEN_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/scripts/generate_zephyr_io.py")
@@ -45,10 +53,11 @@ add_custom_command(
                 --zephyr-base "${FORTE_ZEPHYR_BASE}"
                 --edt-pickle "${FORTE_ZEPHYR_EDT_PICKLE}"
                 --board-name "${FORTE_ZEPHYR_BOARD}"
+                --fb-type-name "${ZEPHYR_IO_FB_NAME}"
                 --out-inc "${ZEPHYR_IO_GEN_INC}"
                 --out-fbt "${ZEPHYR_IO_GEN_FBT}"
         DEPENDS "${FORTE_ZEPHYR_EDT_PICKLE}" "${ZEPHYR_IO_GEN_SCRIPT}"
-        COMMENT "Generating ZephyrIO C++ devicetree descriptors and .fbt for ${FORTE_ZEPHYR_BOARD}"
+        COMMENT "Generating ${ZEPHYR_IO_FB_NAME} C++ devicetree descriptors and .fbt for ${FORTE_ZEPHYR_BOARD}"
 )
 
 add_custom_target(forte_zephyr_io_gen DEPENDS "${ZEPHYR_IO_GEN_INC}" "${ZEPHYR_IO_GEN_FBT}")

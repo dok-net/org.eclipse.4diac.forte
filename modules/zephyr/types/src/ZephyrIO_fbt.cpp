@@ -43,7 +43,7 @@ namespace forte {
     };
   } // namespace
 
-  DEFINE_FIRMWARE_FB(FORTE_ZephyrIO, "eclipse4diac::io::zephyr::ZephyrIO"_STRID, TypeHash)
+  DEFINE_FIRMWARE_FB(FORTE_ZephyrIO, kGeneratedTypeNameId, TypeHash)
 
   FORTE_ZephyrIO::FORTE_ZephyrIO(const StringId paInstanceNameId, CFBContainer &paContainer) :
       FORTE_ZephyrIOBase(paContainer, cFBInterfaceSpec, paInstanceNameId),
