@@ -88,9 +88,11 @@ target_sources(forte-zephyr PRIVATE
         handler/IOHandleGPIODescriptor.h
         handler/IOHandleADCDescriptor.h
         handler/IOHandlePWMDescriptor.h
+        handler/IOHandleLEDStripDescriptor.h
         handle/IOHandleGPIO.h
         handle/IOHandleADC.h
         handle/IOHandlePWM.h
+        handle/IOHandleLEDStrip.h
         types/src/ZephyrIOBase.cpp
         types/src/ZephyrIO_fbt.cpp
         types/src/ZephyrWDT_fbt.cpp
@@ -98,4 +100,5 @@ target_sources(forte-zephyr PRIVATE
         handle/IOHandleGPIO.cpp
         handle/IOHandleADC.cpp
         handle/IOHandlePWM.cpp
+        handle/IOHandleLEDStrip.cpp
 )

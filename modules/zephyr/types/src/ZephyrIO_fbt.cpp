@@ -13,6 +13,7 @@
 #include <IOHandleADCDescriptor.h>
 #include <IOHandleGPIODescriptor.h>
 #include <IOHandlePWMDescriptor.h>
+#include <IOHandleLEDStripDescriptor.h>
 #include "IODeviceController.h"
 
 using namespace std::literals;
@@ -153,7 +154,7 @@ namespace forte {
 
   void FORTE_ZephyrIO::onStartup(CEventChainExecutionThread *const paECET) {
     for (size_t i = 0; i < kNumGPIOs; ++i) {
-      const auto id = std::string(mPortIds[i]);
+      const auto &id = mPortIds[i].getStorage();
       if (id.empty()) {
         continue;
       }
@@ -167,7 +168,7 @@ namespace forte {
     }
 
     for (size_t i = 0; i < kNumADCChannels; ++i) {
-      const auto id = std::string(mPortIds[kNumGPIOs + i]);
+      const auto &id = mPortIds[kNumGPIOs + i].getStorage();
       if (id.empty()) {
         continue;
       }
@@ -181,7 +182,7 @@ namespace forte {
     }
 
     for (size_t i = 0; i < kNumPWMs; ++i) {
-      const auto id = std::string(mPortIds[kNumGPIOs + kNumADCChannels + i]);
+      const auto &id = mPortIds[kNumGPIOs + kNumADCChannels + i].getStorage();
       if (id.empty()) {
         continue;
       }
@@ -191,6 +192,19 @@ namespace forte {
         continue;
       }
       IOHandlePWMDescriptor descr(id, kPwmSpecs[i]);
+      initHandle(descr);
+    }
+
+    for (size_t i = 0; i < kNumLEDStrips; ++i) {
+      const auto &id = mPortIds[kNumGPIOs + kNumADCChannels + kNumPWMs + i].getStorage();
+      if (id.empty()) {
+        continue;
+      }
+      if (!kLedStripSpecs[i].dev || !device_is_ready(kLedStripSpecs[i].dev)) {
+        DEVLOG_ERROR("FORTE_ZephyrIO::onStartup: id %s, LED strip device not ready\n", id.c_str());
+        continue;
+      }
+      IOHandleLEDStripDescriptor descr(id, kLedStripSpecs[i].dev, kLedStripSpecs[i].chainLength);
       initHandle(descr);
     }
 

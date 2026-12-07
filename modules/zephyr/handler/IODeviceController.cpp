@@ -14,9 +14,11 @@
 #include <IOHandleGPIODescriptor.h>
 #include <IOHandleADCDescriptor.h>
 #include <IOHandlePWMDescriptor.h>
+#include <IOHandleLEDStripDescriptor.h>
 #include <IOHandleGPIO.h>
 #include <IOHandleADC.h>
 #include <IOHandlePWM.h>
+#include <IOHandleLEDStrip.h>
 
 using namespace forte;
 
@@ -49,6 +51,11 @@ IODeviceController::IOHandle *IODeviceController::createIOHandle(HandleDescripto
     case IOHandleDescriptor::Pwm: {
       auto pwmDesc = static_cast<IOHandlePWMDescriptor &>(paHandleDescriptor);
       handle = new IOHandlePWM(*this, pwmDesc.mId, pwmDesc.getPwmSpec());
+      break;
+    }
+    case IOHandleDescriptor::LedStrip: {
+      auto stripDesc = static_cast<IOHandleLEDStripDescriptor &>(paHandleDescriptor);
+      handle = new IOHandleLEDStrip(this, stripDesc.getStripDev(), stripDesc.getChainLength());
       break;
     }
     default:

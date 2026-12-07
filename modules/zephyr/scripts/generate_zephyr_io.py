@@ -14,22 +14,25 @@ from xml.sax.saxutils import escape
 
 
 def sorted_aliases(edt, prefix: str):
-    pat = re.compile(rf"^{re.escape(prefix)}(\d+)$")
+    pat = re.compile(rf"^{re.escape(prefix)}(\d*)$")
     out = []
     for node in edt.nodes:
         for name in getattr(node, "aliases", []):
             m = pat.match(name)
             if m:
-                out.append((int(m.group(1)), name, node))
-    out.sort(key=lambda x: x[0])
+                idx = int(m.group(1)) if m.group(1) else 0
+                out.append((idx, name, node))
+    out.sort(key=lambda x: (x[0], x[1]))
     return out
 
 
 def extract_ios(edt):
-    gpios, adcs, pwms = [], [], []
+    gpios, adcs, pwms, led_strips = [], [], [], []
     used = set()
 
     for idx, alias, node in sorted_aliases(edt, "led"):
+        if alias != f"led{idx}":
+            continue
         port = f"LED{idx}"
         used.add(port)
         lbl = node.props["label"].val if "label" in node.props else alias
@@ -45,6 +48,8 @@ def extract_ios(edt):
         })
 
     for idx, alias, node in sorted_aliases(edt, "sw"):
+        if alias != f"sw{idx}":
+            continue
         port = f"SW{idx}"
         used.add(port)
         lbl = node.props["label"].val if "label" in node.props else alias
@@ -86,7 +91,7 @@ def extract_ios(edt):
                 "comment": f"Analog Input ({entry.controller.name} ch {ch})",
             })
 
-    pwm_list = sorted_aliases(edt, "pwm")
+    pwm_list = [x for x in sorted_aliases(edt, "pwm") if x[1] == f"pwm{x[0]}"]
     for idx, alias, node in pwm_list:
         port = "PWM" if len(pwm_list) == 1 else f"PWM{idx}"
         pwms.append({
@@ -99,12 +104,24 @@ def extract_ios(edt):
             "comment": f"PWM Output ({alias} -> {node.name})",
         })
 
-    return gpios, adcs, pwms
+    strip_list = sorted_aliases(edt, "led-strip")
+    for idx, alias, node in strip_list:
+        c_alias = alias.replace("-", "_")
+        chain_len = node.props["chain-length"].val if "chain-length" in node.props else 1
+        port = "LED_STRIP" if len(strip_list) == 1 else f"LED_STRIP{idx}"
+        led_strips.append({
+            "port": port,
+            "c_alias": c_alias,
+            "chain_len": chain_len,
+            "comment": f"RGB LED Strip Output (0x00RRGGBB, {alias} -> {node.name})",
+        })
+
+    return gpios, adcs, pwms, led_strips
 
 
-def render_fbt(fb_name: str, desc: str, gpios, adcs, pwms) -> str:
+def render_fbt(fb_name: str, desc: str, gpios, adcs, pwms, led_strips) -> str:
     today = datetime.date.today().isoformat()
-    ports = [x["port"] for x in gpios + adcs + pwms]
+    ports = [x["port"] for x in gpios + adcs + pwms + led_strips]
     withs = ['\t\t\t\t<With Var="QI"/>']
     withs += [f'\t\t\t\t<With Var="{escape(p)}"/>' for p in ports]
     withs.append('\t\t\t\t<With Var="UpdateInterval"/>')
@@ -113,7 +130,7 @@ def render_fbt(fb_name: str, desc: str, gpios, adcs, pwms) -> str:
         '\t\t\t<VarDeclaration Name="QI" Type="BOOL" '
         'Comment="Event Input Qualifier"/>'
     ]
-    for item in gpios + adcs + pwms:
+    for item in gpios + adcs + pwms + led_strips:
         vars_xml.append(
             f'\t\t\t<VarDeclaration Name="{escape(item["port"])}" '
             f'Type="STRING" Comment="{escape(item["comment"])}"/>'
@@ -173,8 +190,8 @@ def compute_fbt_type_hash(fbt_xml: str) -> str:
     return "v2:SHA3-512:" + base64.urlsafe_b64encode(digest).decode("ascii")
 
 
-def render_inc(fb_name: str, type_hash: str, gpios, adcs, pwms) -> str:
-    ports = [x["port"] for x in gpios + adcs + pwms]
+def render_inc(fb_name: str, type_hash: str, gpios, adcs, pwms, led_strips) -> str:
+    ports = [x["port"] for x in gpios + adcs + pwms + led_strips]
     strids = ['"QI"_STRID'] + [f'"{p}"_STRID' for p in ports] + ['"UpdateInterval"_STRID']
 
     out = [
@@ -184,6 +201,7 @@ def render_inc(fb_name: str, type_hash: str, gpios, adcs, pwms) -> str:
         f"static constexpr size_t kNumGPIOs = {len(gpios)};",
         f"static constexpr size_t kNumADCChannels = {len(adcs)};",
         f"static constexpr size_t kNumPWMs = {len(pwms)};",
+        f"static constexpr size_t kNumLEDStrips = {len(led_strips)};",
         f"static constexpr size_t kNumIOPorts = {len(ports)};",
         f"static constexpr size_t kTotalDataInputs = {len(ports) + 2};",
         f"const auto cDataInputNames = std::array{{{', '.join(strids)}}};",
@@ -221,6 +239,21 @@ def render_inc(fb_name: str, type_hash: str, gpios, adcs, pwms) -> str:
     else:
         out.append("static const struct pwm_dt_spec *const *const kPwmSpecs = nullptr;")
 
+    out.append("")
+    out.append(
+        "struct ZephyrLedStripSpec { "
+        "const struct device *dev; size_t chainLength; };"
+    )
+    if led_strips:
+        out.append("static const ZephyrLedStripSpec kLedStripSpecs[] = {")
+        out += [
+            f'    {{DEVICE_DT_GET(DT_ALIAS({s["c_alias"]})), {s["chain_len"]}}},'
+            for s in led_strips
+        ]
+        out.append("};")
+    else:
+        out.append("static const ZephyrLedStripSpec *const kLedStripSpecs = nullptr;")
+
     return "\n".join(out) + "\n"
 
 
@@ -246,11 +279,11 @@ def main() -> int:
         board_id = re.sub(r"[^A-Za-z0-9_]", "_", args.board_name)
         fb_name = f"ZephyrIO_{board_id}"
 
-    gpios, adcs, pwms = extract_ios(edt)
+    gpios, adcs, pwms, led_strips = extract_ios(edt)
     desc = f"Auto-generated Zephyr Hardware I/O Configuration ({args.board_name})"
-    fbt_text = render_fbt(fb_name, desc, gpios, adcs, pwms)
+    fbt_text = render_fbt(fb_name, desc, gpios, adcs, pwms, led_strips)
     type_hash = compute_fbt_type_hash(fbt_text)
-    inc_text = render_inc(fb_name, type_hash, gpios, adcs, pwms)
+    inc_text = render_inc(fb_name, type_hash, gpios, adcs, pwms, led_strips)
 
     for path_str, content in ((args.out_inc, inc_text), (args.out_fbt, fbt_text)):
         out_path = Path(path_str)
