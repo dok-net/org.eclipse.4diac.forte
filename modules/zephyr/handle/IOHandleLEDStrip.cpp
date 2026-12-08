@@ -13,18 +13,21 @@
 #include "IOHandleLEDStrip.h"
 
 #ifdef CONFIG_LED_STRIP
-#include <zephyr/drivers/led_strip.h>
-#include <vector>
+#include <algorithm>
 #endif
 
 using namespace forte;
 
-IOHandleLEDStrip::IOHandleLEDStrip(IODeviceController *paDeviceCtrl,
+IOHandleLEDStrip::IOHandleLEDStrip(IODeviceController &paDeviceCtrl,
                                    const struct device *paStripDev,
                                    const size_t paChainLength) :
     IOHandle(paDeviceCtrl, IOMapper::Out, CIEC_ANY::e_DWORD),
     mStripDev(paStripDev),
-    mChainLength(paChainLength > 0 ? paChainLength : 1) {
+    mChainLength(paChainLength > 0 ? paChainLength : 1)
+#ifdef CONFIG_LED_STRIP
+    , mPixels(mChainLength)
+#endif
+{
   if (mStripDev == nullptr || !device_is_ready(mStripDev)) {
     DEVLOG_ERROR("IOHandleLEDStrip::IOHandleLEDStrip: LED strip device not ready\n");
     return;
@@ -58,29 +61,12 @@ void IOHandleLEDStrip::writeRgb(const uint32_t paRgb) {
       .g = static_cast<uint8_t>((paRgb >> 8) & 0xFFU),
       .b = static_cast<uint8_t>(paRgb & 0xFFU),
   };
-  int rc = 0;
-  if (mChainLength == 1) {
-    rc = led_strip_update_rgb(mStripDev, const_cast<struct led_rgb *>(&pixel), 1);
-  } else {
-    std::vector<struct led_rgb> pixels(mChainLength, pixel);
-    rc = led_strip_update_rgb(mStripDev, pixels.data(), pixels.size());
-  }
+  std::fill(mPixels.begin(), mPixels.end(), pixel);
+  const int rc = led_strip_update_rgb(mStripDev, mPixels.data(), mPixels.size());
   if (rc != 0) {
     DEVLOG_ERROR("IOHandleLEDStrip::writeRgb: led_strip_update_rgb failed (%d)\n", rc);
   }
 #else
   (void) paRgb;
 #endif
-}
-
-void IOHandleLEDStrip::onObserver(IOObserver *paObserver) {
-  DEVLOG_INFO("IOHandleLEDStrip::onObserver\n");
-  IOHandle::onObserver(paObserver);
-  mDirection = paObserver->getDirection();
-}
-
-void IOHandleLEDStrip::dropObserver() {
-  DEVLOG_INFO("IOHandleLEDStrip::dropObserver\n");
-  IOHandle::dropObserver();
-  mDirection = IOMapper::UnknownDirection;
 }

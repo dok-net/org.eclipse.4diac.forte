@@ -34,8 +34,6 @@ class IOHandleADC : public forte::io::IOHandle {
     bool equal();
 
   protected:
-    void onObserver(IOObserver *paObserver) override;
-    void dropObserver() override;
     const adc_dt_spec *getADCSpec() const {
       return mADCSpec;
     }

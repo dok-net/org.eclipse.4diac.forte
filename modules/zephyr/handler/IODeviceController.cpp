@@ -55,7 +55,7 @@ IODeviceController::IOHandle *IODeviceController::createIOHandle(HandleDescripto
     }
     case IOHandleDescriptor::LedStrip: {
       auto stripDesc = static_cast<IOHandleLEDStripDescriptor &>(paHandleDescriptor);
-      handle = new IOHandleLEDStrip(this, stripDesc.getStripDev(), stripDesc.getChainLength());
+      handle = new IOHandleLEDStrip(*this, stripDesc.getStripDev(), stripDesc.getChainLength());
       break;
     }
     default:
@@ -88,6 +88,9 @@ void IODeviceController::runLoop() {
       mUpdateSema.timedWait(updateIntvl_ns);
     } else {
       mUpdateSema.waitIndefinitely();
+    }
+    if (!isAlive()) {
+      break;
     }
 
     checkForInputChanges();

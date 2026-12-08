@@ -54,7 +54,6 @@ namespace forte {
 
   public:
     FORTE_ZephyrIO(StringId paInstanceNameId, CFBContainer &paContainer);
-    ~FORTE_ZephyrIO() override;
 
     CIEC_ANY *getDI(size_t paIndex) override;
     CIEC_ANY *getDO(size_t paIndex) override;

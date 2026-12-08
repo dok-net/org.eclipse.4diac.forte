@@ -21,7 +21,6 @@
 #include <zephyr/kernel.h>
 
 class IOHandleGPIO : public forte::io::IOHandle {
-    using IOObserver = forte::io::IOObserver;
     using IOHandle = forte::io::IOHandle;
     using IOMapper = forte::io::IOMapper;
     using CIEC_ANY = forte::CIEC_ANY;
@@ -39,9 +38,6 @@ class IOHandleGPIO : public forte::io::IOHandle {
     bool equal();
 
   protected:
-    void onObserver(IOObserver *paObserver) override;
-    void dropObserver() override;
-
     const gpio_dt_spec *getGPIOSpec() const {
       return mGPIOSpec;
     }

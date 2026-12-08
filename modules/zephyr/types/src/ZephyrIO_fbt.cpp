@@ -62,10 +62,6 @@ namespace forte {
       conn_STATUS(*this, 1, var_STATUS) {
   }
 
-  FORTE_ZephyrIO::~FORTE_ZephyrIO() {
-    deInit(nullptr, false);
-  }
-
   void FORTE_ZephyrIO::setInitialValues() {
     CFunctionBlock::setInitialValues();
     var_QI = 0_BOOL;

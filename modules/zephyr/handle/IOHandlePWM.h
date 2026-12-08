@@ -22,7 +22,6 @@
 #include <string>
 
 class IOHandlePWM : public forte::io::IOHandle {
-    using IOObserver = forte::io::IOObserver;
     using IOHandle = forte::io::IOHandle;
     using IOMapper = forte::io::IOMapper;
     using CIEC_ANY = forte::CIEC_ANY;
@@ -38,9 +37,6 @@ class IOHandlePWM : public forte::io::IOHandle {
     void reload();
 
   protected:
-    void onObserver(IOObserver *paObserver) override;
-    void dropObserver() override;
-
     const pwm_dt_spec *getPWMSpec() const {
       return mPWMSpec;
     }

@@ -11,11 +11,11 @@
  ************************************************************************************/
 
 #include "IOHandleGPIO.h"
-#include "forte/io/processinterfacefb.h"
+#include "forte/datatypes/forte_bool.h"
 
 using namespace forte;
 
-IOHandleGPIO::IOHandleGPIO(IODeviceController *paDeviceCtrl,
+IOHandleGPIO::IOHandleGPIO(IODeviceController &paDeviceCtrl,
                            IOMapper::Direction paDirection,
                            const gpio_dt_spec *paGPIOSpec,
                            gpio_flags_t paFlags) :
@@ -60,21 +60,11 @@ IOHandleGPIO::~IOHandleGPIO() {
   if (!mUsingCallback) {
     return;
   }
+  gpio_pin_interrupt_configure_dt(getGPIOSpec(), GPIO_INT_DISABLE);
   gpio_remove_callback(getGPIOSpec()->port, &mGPIOCallbackCtx.gpio_cb_data);
   k_work_sync sync;
   k_work_cancel_sync(&mGPIOWorkCtx.work, &sync);
   mState = DESTROY;
-}
-
-void IOHandleGPIO::onObserver(IOObserver *paObserver) {
-  DEVLOG_INFO("IOHandleGPIO::onObserver\n");
-  IOHandle::onObserver(paObserver);
-  mDirection = paObserver->getDirection();
-}
-
-void IOHandleGPIO::dropObserver() {
-  DEVLOG_INFO("IOHandleGPIO::dropObserver\n");
-  IOHandle::dropObserver();
 }
 
 void IOHandleGPIO::get(CIEC_ANY &paState) {
@@ -83,12 +73,7 @@ void IOHandleGPIO::get(CIEC_ANY &paState) {
   const bool eq = equal();
   static_cast<CIEC_BOOL &>(paState) = CIEC_BOOL(mValue);
   if (prevState == IDLE && !eq && hasObserver()) {
-    auto *observerFB = static_cast<forte::io::CProcessInterfaceFB *>(getObserver());
-    if (observerFB != nullptr &&
-        observerFB->getState() == CFunctionBlock::E_FBStates::Running &&
-        observerFB->getEventChainExecutor() != nullptr) {
-      mController->fireIndicationEvent(getObserver());
-    }
+    onChange();
   }
   mState = IDLE;
 }
@@ -98,7 +83,7 @@ void IOHandleGPIO::set(const CIEC_ANY &paState) {
   const CIEC_BOOL value = static_cast<const CIEC_BOOL &>(paState);
   mValue = value;
   gpio_pin_set_dt(getGPIOSpec(), value);
-  mController->handleChangeEvent(this);
+  mController.handleChangeEvent(this);
 }
 
 bool IOHandleGPIO::equal() {
@@ -124,11 +109,6 @@ void IOHandleGPIO::work_callback(struct k_work *item) {
   // Use this to notify IOHandle of asynchronous value changes, i.e. IRQs
   ctx->self->mState = NEWDATA;
   if (ctx->self->hasObserver()) {
-    auto *observerFB = static_cast<forte::io::CProcessInterfaceFB *>(ctx->self->getObserver());
-    if (observerFB != nullptr &&
-        observerFB->getState() == CFunctionBlock::E_FBStates::Running &&
-        observerFB->getEventChainExecutor() != nullptr) {
-      ctx->self->onChange();
-    }
+    ctx->self->onChange();
   }
 }

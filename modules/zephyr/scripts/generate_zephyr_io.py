@@ -6,6 +6,7 @@ import argparse
 import base64
 import datetime
 import hashlib
+import os
 import pickle
 import re
 import sys
@@ -119,8 +120,16 @@ def extract_ios(edt):
     return gpios, adcs, pwms, led_strips
 
 
-def render_fbt(fb_name: str, desc: str, gpios, adcs, pwms, led_strips) -> str:
-    today = datetime.date.today().isoformat()
+def get_reproducible_date(edt_pickle_path: Path) -> str:
+    source_date_epoch = os.environ.get("SOURCE_DATE_EPOCH")
+    if source_date_epoch is not None:
+        ts = int(source_date_epoch)
+    else:
+        ts = edt_pickle_path.stat().st_mtime
+    return datetime.datetime.fromtimestamp(ts, tz=datetime.timezone.utc).date().isoformat()
+
+
+def render_fbt(fb_name: str, desc: str, version_date: str, gpios, adcs, pwms, led_strips) -> str:
     ports = [x["port"] for x in gpios + adcs + pwms + led_strips]
     withs = ['\t\t\t\t<With Var="QI"/>']
     withs += [f'\t\t\t\t<With Var="{escape(p)}"/>' for p in ports]
@@ -145,7 +154,7 @@ def render_fbt(fb_name: str, desc: str, gpios, adcs, pwms, led_strips) -> str:
         f'<FBType Name="{escape(fb_name)}" Comment="{escape(desc)}">\n'
         f'\t<Identification Standard="61499-2" Description="{escape(desc)}">\n'
         '\t</Identification>\n'
-        f'\t<VersionInfo Version="1.0" Author="generate_zephyr_io.py" Date="{today}">\n'
+        f'\t<VersionInfo Version="1.0" Author="generate_zephyr_io.py" Date="{escape(version_date)}">\n'
         '\t</VersionInfo>\n'
         '\t<CompilerInfo packageName="eclipse4diac::io::zephyr">\n'
         '\t</CompilerInfo>\n'
@@ -271,7 +280,8 @@ def main() -> int:
     if dt_py.is_dir():
         sys.path.insert(0, str(dt_py))
 
-    with open(args.edt_pickle, "rb") as f:
+    edt_pickle_path = Path(args.edt_pickle)
+    with open(edt_pickle_path, "rb") as f:
         edt = pickle.load(f)
 
     fb_name = args.fb_type_name.strip()
@@ -281,7 +291,8 @@ def main() -> int:
 
     gpios, adcs, pwms, led_strips = extract_ios(edt)
     desc = f"Auto-generated Zephyr Hardware I/O Configuration ({args.board_name})"
-    fbt_text = render_fbt(fb_name, desc, gpios, adcs, pwms, led_strips)
+    version_date = get_reproducible_date(edt_pickle_path)
+    fbt_text = render_fbt(fb_name, desc, version_date, gpios, adcs, pwms, led_strips)
     type_hash = compute_fbt_type_hash(fbt_text)
     inc_text = render_inc(fb_name, type_hash, gpios, adcs, pwms, led_strips)
 

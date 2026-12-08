@@ -15,7 +15,6 @@
 using namespace forte;
 
 class IOHandlePWMPeriod : public forte::io::IOHandle {
-    using IOObserver = forte::io::IOObserver;
     using IOHandle = forte::io::IOHandle;
     using IOMapper = forte::io::IOMapper;
 
@@ -30,26 +29,15 @@ class IOHandlePWMPeriod : public forte::io::IOHandle {
       DEVLOG_DEBUG("IOHandlePWMPeriod::get\n");
       static_cast<CIEC_DWORD &>(paState) = mValue;
     }
+
     void set(const CIEC_ANY &paState) override {
       DEVLOG_DEBUG("IOHandlePWMPeriod::set\n");
       mValue = static_cast<const CIEC_DWORD &>(paState);
       mMasterHandle->reload();
     }
 
-  protected:
-    void onObserver(IOObserver *paObserver) override {
-      DEVLOG_INFO("IOHandlePWMPeriod::onObserver\n");
-      IOHandle::onObserver(paObserver);
-      mDirection = paObserver->getDirection();
-    }
-
-    void dropObserver() override {
-      DEVLOG_INFO("IOHandlePWMPeriod::dropObserver\n");
-      IOHandle::dropObserver();
-    }
-
   private:
-    IOHandlePWM *const mMasterHandle{0};
+    IOHandlePWM *const mMasterHandle{nullptr};
     CIEC_DWORD mValue{0};
 };
 
@@ -102,15 +90,4 @@ void IOHandlePWM::reload() {
                  static_cast<uint32_t>(mValue));
     pwm_set_pulse_dt(getPWMSpec(), mValue);
   }
-}
-
-void IOHandlePWM::onObserver(IOObserver *paObserver) {
-  DEVLOG_INFO("IOHandlePWM::onObserver\n");
-  IOHandle::onObserver(paObserver);
-  mDirection = paObserver->getDirection();
-}
-
-void IOHandlePWM::dropObserver() {
-  DEVLOG_INFO("IOHandlePWM::dropObserver\n");
-  IOHandle::dropObserver();
 }
