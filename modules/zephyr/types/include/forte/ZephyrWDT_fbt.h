@@ -43,6 +43,7 @@ namespace forte {
       static const TEventID scmEventCNFID = 1;
 
       void executeEvent(TEventID paEIID, CEventChainExecutionThread *const paECET) override;
+      EMGMResponse changeExecutionState(EMGMCommandType paCommand) override;
 
       void readInputData(TEventID paEIID) override;
       void writeOutputData(TEventID paEIID) override;
@@ -63,20 +64,22 @@ namespace forte {
 #pragma endregion destructor
 
       CIEC_BOOL var_QI;
-      CIEC_TIME var_TIMEOUT;
+      CIEC_TIME var_DT;
       CIEC_BOOL var_PAUSE_IN_DEBUG;
 
       CIEC_BOOL var_QO;
+      CIEC_TIME var_DT_O;
       CIEC_STRING var_STATUS;
 
       CEventConnection conn_INITO;
       CEventConnection conn_CNF;
 
       CDataConnection *conn_QI;
-      CDataConnection *conn_TIMEOUT;
+      CDataConnection *conn_DT;
       CDataConnection *conn_PAUSE_IN_DEBUG;
 
       COutDataConnection<CIEC_BOOL> conn_QO;
+      COutDataConnection<CIEC_TIME> conn_DT_O;
       COutDataConnection<CIEC_STRING> conn_STATUS;
 
       CIEC_ANY *getDI(size_t) override;
@@ -85,30 +88,30 @@ namespace forte {
       CDataConnection **getDIConUnchecked(TPortId) override;
       CDataConnection *getDOConUnchecked(TPortId) override;
 
-      void evt_INIT(const CIEC_BOOL &paQI, const CIEC_TIME &paTIMEOUT, const CIEC_BOOL &paPAUSE_IN_DEBUG, CAnyBitOutputParameter<CIEC_BOOL> paQO, COutputParameter<CIEC_STRING> paSTATUS) {
+      void evt_INIT(const CIEC_BOOL &paQI, const CIEC_TIME &paDT, const CIEC_BOOL &paPAUSE_IN_DEBUG, CAnyBitOutputParameter<CIEC_BOOL> paQO, COutputParameter<CIEC_STRING> paSTATUS) {
         COutputGuard guard_paQO(paQO);
         COutputGuard guard_paSTATUS(paSTATUS);
         var_QI = paQI;
-        var_TIMEOUT = paTIMEOUT;
+        var_DT = paDT;
         var_PAUSE_IN_DEBUG = paPAUSE_IN_DEBUG;
         executeEvent(scmEventINITID, nullptr);
         *paQO = var_QO;
         *paSTATUS = var_STATUS;
       }
 
-      void evt_REQ(const CIEC_BOOL &paQI, const CIEC_TIME &paTIMEOUT, const CIEC_BOOL &paPAUSE_IN_DEBUG, CAnyBitOutputParameter<CIEC_BOOL> paQO, COutputParameter<CIEC_STRING> paSTATUS) {
+      void evt_REQ(const CIEC_BOOL &paQI, const CIEC_TIME &paDT, const CIEC_BOOL &paPAUSE_IN_DEBUG, CAnyBitOutputParameter<CIEC_BOOL> paQO, COutputParameter<CIEC_STRING> paSTATUS) {
         COutputGuard guard_paQO(paQO);
         COutputGuard guard_paSTATUS(paSTATUS);
         var_QI = paQI;
-        var_TIMEOUT = paTIMEOUT;
+        var_DT = paDT;
         var_PAUSE_IN_DEBUG = paPAUSE_IN_DEBUG;
         executeEvent(scmEventREQID, nullptr);
         *paQO = var_QO;
         *paSTATUS = var_STATUS;
       }
 
-      void operator()(const CIEC_BOOL &paQI, const CIEC_TIME &paTIMEOUT, const CIEC_BOOL &paPAUSE_IN_DEBUG, CAnyBitOutputParameter<CIEC_BOOL> paQO, COutputParameter<CIEC_STRING> paSTATUS) {
-        evt_INIT(paQI, paTIMEOUT, paPAUSE_IN_DEBUG, paQO, paSTATUS);
+      void operator()(const CIEC_BOOL &paQI, const CIEC_TIME &paDT, const CIEC_BOOL &paPAUSE_IN_DEBUG, CAnyBitOutputParameter<CIEC_BOOL> paQO, COutputParameter<CIEC_STRING> paSTATUS) {
+        evt_INIT(paQI, paDT, paPAUSE_IN_DEBUG, paQO, paSTATUS);
       }
   };
 }
