@@ -2,15 +2,15 @@
 
 The easiest integration into a Zephyr application can be achieved by adding 4diac FORTE to the app's West / CMake
 build process as an external project. This has the important benefit that you don't have to discover and set all
-the compiler paths, includes, flags, by yourself.
+the compiler paths, includes, and flags by yourself.
 
 4diac FORTE requires Zephyr OS version 4.5 or later.
 
 ## Integrating 4diac FORTE into a Zephyr app
 
-Your app's CMakeLists.txt should be based on this:
+Your app's `CMakeLists.txt` should be based on this:
 
-```
+```cmake
 # SPDX-License-Identifier: Apache-2.0
 
 cmake_minimum_required(VERSION 4.5)
@@ -87,6 +87,10 @@ file(WRITE \"${FORTE_LD_FILE}\" \"\${LD_CONTENT}\")
 file(TOUCH \"${FORTE_LD_FILE}\")
 ")
 
+# Optional overrides for the generated IEC 61499 I/O FB type (.fbt)
+set(FORTE_ZEPHYR_FBT_OUTPUT_DIR "" CACHE PATH "Optional output directory for generated ZephyrIO .fbt")
+set(FORTE_ZEPHYR_IO_FB_NAME "" CACHE STRING "Optional override for generated IEC 61499 I/O FB type name")
+
 # 4. Build FORTE and collect all generated .a archives right after compilation
 ExternalProject_Add(forte_external
     DEPENDS zephyr_generated_headers
@@ -111,6 +115,8 @@ ExternalProject_Add(forte_external
         -DFORTE_ZEPHYR_BASE=${ZEPHYR_BASE}
         -DFORTE_ZEPHYR_EDT_PICKLE=${CMAKE_BINARY_DIR}/zephyr/edt.pickle
         -DFORTE_ZEPHYR_BOARD=${BOARD}
+        "-DFORTE_ZEPHYR_FBT_OUTPUT_DIR=${FORTE_ZEPHYR_FBT_OUTPUT_DIR}"
+        "-DFORTE_ZEPHYR_IO_FB_NAME=${FORTE_ZEPHYR_IO_FB_NAME}"
         -DFORTE_IO=ON
     BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR>
           COMMAND ${CMAKE_COMMAND} -P "${FORTE_COLLECT_SCRIPT}"
@@ -135,12 +141,17 @@ target_include_directories(app PRIVATE
 target_link_libraries(app PRIVATE
     "-Wl,--whole-archive,${FORTE_LD_FILE},--no-whole-archive"
 )
-set_property(TARGET app APPEND PROPERTY LINK_DEPENDS "${FORTE_LD_FILE}")
+set_property(GLOBAL APPEND PROPERTY ZEPHYR_FINAL_LINK_DEPENDS "${FORTE_LD_FILE}")
+foreach(zephyr_exe IN ITEMS zephyr_pre0 zephyr_final)
+    if(TARGET ${zephyr_exe})
+        set_property(TARGET ${zephyr_exe} APPEND PROPERTY LINK_DEPENDS "${FORTE_LD_FILE}")
+    endif()
+endforeach()
 ```
 
 In your app's `prj.conf`, turn on the required C++ support and necessary Zephyr configuration:
 
-```
+```ini
 # C++ & Full Standard Library Support
 CONFIG_CPP=y
 CONFIG_STD_CPP20=y
@@ -194,6 +205,12 @@ CONFIG_NET_DHCPV4=y
 CONFIG_NET_DHCPV4_OPTION_CALLBACKS=y
 CONFIG_DNS_RESOLVER=n
 
+# TCP keepalive for unattended operation (reap dead/half-open peers automatically)
+CONFIG_NET_TCP_KEEPALIVE=y
+CONFIG_NET_TCP_KEEPALIVE_IDLE=10
+CONFIG_NET_TCP_KEEPALIVE_INTVL=2
+CONFIG_NET_TCP_KEEPALIVE_CNT=3
+
 CONFIG_ENTROPY_GENERATOR=y
 
 CONFIG_NET_CONNECTION_MANAGER=y
@@ -204,7 +221,13 @@ CONFIG_BOOT_BANNER=y
 CONFIG_LOG=y
 CONFIG_LOG_MODE_MINIMAL=y
 
-# IO & Watchdog drivers support (CONFIG_ADC_ASYNC is configured per board in boards/*.conf)
+# LittleFS Boot-File Storage (/lfs1/forte.fboot)
+CONFIG_FLASH=y
+CONFIG_FLASH_MAP=y
+CONFIG_FILE_SYSTEM=y
+CONFIG_FILE_SYSTEM_LITTLEFS=y
+
+# IO & Watchdog drivers support (board-specific options such as CONFIG_ADC_ASYNC go in boards/*.conf)
 CONFIG_GPIO=y
 CONFIG_ADC=y
 CONFIG_PWM=y
@@ -213,8 +236,7 @@ CONFIG_WATCHDOG=y
 
 ### Generated `ZephyrIO` Function Block Type (`.fbt`)
 
-When `FORTE_MODULE_ZEPHYR=ON` is enabled, the build automatically inspects the target board's compiled Zephyr devicetree (`edt.pickle`) and generates a board-specific IEC 61499 Function Block Type definition alongside
-the C++ I/O descriptors:
+When `FORTE_MODULE_ZEPHYR=ON` is enabled, the build automatically inspects the target board's compiled Zephyr devicetree (`edt.pickle`) and generates a board-specific IEC 61499 Function Block Type definition alongside the C++ I/O descriptors:
 
 ```text
 <forte-build-dir>/modules/zephyr/generated/ZephyrIO_<BOARD>.fbt
@@ -222,5 +244,6 @@ the C++ I/O descriptors:
 
 * **Standalone FORTE CMake build:** `<forte-build-dir>` is your CMake binary directory (`CMAKE_BINARY_DIR`).
 * **Embedded inside a Zephyr `west build` via CMake `ExternalProject`:** `<forte-build-dir>` is the `ExternalProject` `BINARY_DIR` configured by the Zephyr application (for example, `<west-build-dir>/<app-dir-name>/forte-build` with `--sysbuild`, or `<west-build-dir>/forte-build` without `--sysbuild`).
+* **Custom output path or type name:** Pass `-DFORTE_ZEPHYR_FBT_OUTPUT_DIR=<dir>` to write the `.fbt` directly into your 4diac IDE project's `Type Library` directory, or `-DFORTE_ZEPHYR_IO_FB_NAME=<name>` to override the generated type name.
 
-Import or copy this generated file into your 4diac IDE project's Type Library as `ZephyrIO.fbt` (package `eclipse4diac::io::zephyr`) to wire the board's discovered GPIO, ADC, and PWM channels in `IO_CONFIG_RES`.
+Import or copy this generated file into your 4diac IDE project's Type Library (package `eclipse4diac::io::zephyr`) to wire the board's discovered GPIO, ADC, PWM, and LED-strip channels in `IO_CONFIG_RES`.
